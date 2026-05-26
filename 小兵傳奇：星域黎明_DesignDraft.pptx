@@ -1,0 +1,77 @@
+{
+    "engineSignature": "MORTAL_RECON_PPTX_V2",
+    "stats": {
+        "str": 85,
+        "money": 3000
+    },
+    "menuConfig": {
+        "gameTitle": "小兵傳奇：星域黎明",
+        "gameSubtitle": "【唐龍】從魔鬼訓練營到宇宙霸主的傳奇序章",
+        "titleBg": "https://images.unsplash.com/photo-1541185933-ef5d8ed016c2?w=1600",
+        "titleBgm": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+    },
+    "storyData": [
+        {
+            "name": "機器人教官",
+            "text": "「列隊！你們這群廢物！這裡是全宇宙最殘酷的魔鬼訓練營！現在，給你們第一個選擇，要加入哪一個先遣分隊？」",
+            "bg": "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1600",
+            "char": "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=400",
+            "triggerBattle": false,
+            "hasChoices": true,
+            "choices": [
+                {
+                    "text": "加入重裝突擊隊 (獲得宇宙幣，降低精神力)",
+                    "targetIdx": 1,
+                    "effectStr": -10,
+                    "effectMoney": 1000
+                },
+                {
+                    "text": "加入幽靈偵察艦 (激發精神力，消耗物資)",
+                    "targetIdx": 2,
+                    "effectStr": 20,
+                    "effectMoney": -500
+                }
+            ],
+            "bgm": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+        },
+        {
+            "name": "突擊隊長",
+            "text": "「很好！重裝重火力才是男人的浪漫！拿著這些安家費，準備迎接高重力死鬥吧！」",
+            "bg": "https://images.unsplash.com/photo-1534224039826-c7a0dea0e66a?w=1600",
+            "char": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400",
+            "triggerBattle": true,
+            "hasChoices": false,
+            "choices": [],
+            "bgm": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+        },
+        {
+            "name": "幽靈艦長",
+            "text": "「虛無與陰影是我們的屏障。你的精神感應力很卓越，潛行突襲才是制勝關鍵。」",
+            "bg": "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1600",
+            "char": "",
+            "triggerBattle": false,
+            "hasChoices": false,
+            "choices": [],
+            "bgm": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
+        },
+        {
+            "name": "系統廣播",
+            "text": "星域會戰宣告結束。命運的齒輪已重歸正軌，準備進入下一階段演練。",
+            "bg": "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1600",
+            "char": "",
+            "triggerBattle": false,
+            "hasChoices": false,
+            "choices": [],
+            "bgm": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+        }
+    ],
+    "minigameConfig": {
+        "strLabel": "精神力",
+        "moneyLabel": "宇宙幣",
+        "totalRounds": 3,
+        "winMoney": 1500,
+        "winStr": 12,
+        "loseMoney": 400,
+        "loseStr": 3
+    }
+}

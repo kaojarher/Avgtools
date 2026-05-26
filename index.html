@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小兵傳奇 - 星際遠征航海設計引擎 v5.5</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        :root {
+            --jade-green: #0a1c2a;
+            --gold-glow: #38bdf8;
+            --blood-red: #f43f5e;
+            --bg-dark: #050b14;
+            --glass-bg: rgba(10, 20, 35, 0.9);
+            --border-style: 2px solid var(--gold-glow);
+        }
+
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; font-family: 'Orbitron', 'Noto Serif TC', serif; overflow: hidden; user-select: none; }
+
+        #game-viewport { width: 100vw; height: 100vh; position: relative; background-color: var(--bg-dark); }
+        .scene { width: 100%; height: 100%; position: absolute; top: 0; left: 0; display: none; justify-content: center; align-items: center; box-sizing: border-box; padding: 20px; }
+        .scene.active { display: flex; }
+
+        .bg-layer { position: absolute; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.5) contrast(1.2); z-index: 1; transition: 0.5s ease-in-out; left:0; top:0; }
+        .portrait-layer { position: absolute; bottom: 0; height: 85%; z-index: 2; left: 50%; transform: translateX(-50%); transition: 0.4s ease-out; pointer-events: none; max-width: 100%; object-fit: contain; }
+
+        .ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+        .interactive { pointer-events: auto; }
+
+        .title-layout { text-align: center; color: white; z-index: 5; width: 100%; max-width: 800px; padding: 10px; }
+        .title-layout h1 { font-size: clamp(2rem, 7vw, 5.5rem); text-shadow: 0 0 25px var(--gold-glow); margin-bottom: 5px; letter-spacing: 4px; color: #fff; }
+        .title-layout h3 { font-size: clamp(1rem, 2vw, 1.8rem); color: var(--gold-glow); margin-top: 0; margin-bottom: 30px; letter-spacing: 2px; line-height: 1.4; }
+        .menu-layout { display: flex; flex-direction: column; gap: 15px; z-index: 5; width: 90%; max-width: 320px; }
+        
+        .cyber-btn {
+            background: var(--glass-bg); border: var(--border-style); color: white;
+            padding: 12px 30px; font-size: clamp(1rem, 1.5vw, 1.2rem); cursor: pointer; transition: 0.3s;
+            clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); width: 100%; text-align: center;
+            font-weight: bold; letter-spacing: 2px; box-sizing: border-box;
+        }
+        .cyber-btn:hover { background: var(--gold-glow); color: black; box-shadow: 0 0 20px var(--gold-glow); }
+
+        /* 響應式狀態列 */
+        .stat-bar {
+            position: absolute; top: 15px; right: 15px; z-index: 50;
+            background: var(--glass-bg); padding: 8px 15px; border: var(--border-style);
+            color: var(--gold-glow); font-size: clamp(0.85rem, 1.2vw, 1.1rem); display: flex; gap: 15px; border-radius: 4px;
+        }
+
+        .game-menu-bar { position: absolute; top: 15px; left: 15px; z-index: 50; display: flex; gap: 8px; }
+        @media (max-width: 768px) {
+            .game-menu-bar { top: unset; bottom: 15px; left: 15px; }
+            .stat-bar { top: 15px; left: 15px; right: 15px; justify-content: space-between; }
+        }
+
+        .mini-btn { background: rgba(0,0,0,0.8); border: 1px solid var(--gold-glow); color: var(--gold-glow); padding: 6px 12px; cursor: pointer; font-size: 0.85rem; border-radius: 4px; transition: 0.2s; font-weight: bold; white-space: nowrap; }
+        .mini-btn:hover { background: var(--gold-glow); color: black; }
+        
+        /* AVG 對話主體響應式 */
+        .dialog-container { width: 92%; max-width: 1100px; margin-bottom: clamp(2vh, 4vh, 5vh); z-index: 30; }
+        .name-tag {
+            background: var(--gold-glow); color: black; font-weight: bold; font-size: clamp(1rem, 1.3vw, 1.2rem);
+            padding: 5px 25px; display: inline-block; clip-path: polygon(0 0, 85% 0, 100% 100%, 0 100%);
+            margin-bottom: -2px; border: 1px solid var(--gold-glow); letter-spacing: 1px;
+        }
+        .dialog-box { background: var(--glass-bg); border: var(--border-style); padding: 20px 30px; box-sizing: border-box; color: #f0f0f0; min-height: 15vh; position: relative; border-radius: 0 8px 8px 8px; box-shadow: inset 0 0 15px rgba(56,189,248,0.2); }
+        .dialog-text { font-size: clamp(1.1rem, 1.4vw, 1.4rem); line-height: 1.6; letter-spacing: 1px; min-height: 2.5em; word-break: break-all; }
+        .dialog-next { position: absolute; bottom: 12px; right: 20px; color: var(--gold-glow); animation: bounce 1s infinite; font-size: 1.2rem; }
+
+        /* 決策選單樣式 */
+        .choice-overlay-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 40; display: none; flex-direction: column; justify-content: center; align-items: center; background: rgba(5, 11, 20, 0.4); padding: 20px; box-sizing: border-box; }
+        .choice-box-layout { display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 550px; }
+        .choice-btn { background: rgba(9, 21, 38, 0.95); border: 2px solid #a855f7; color: #e9d5ff; padding: 15px 25px; font-size: clamp(1rem, 1.2vw, 1.2rem); border-radius: 6px; cursor: pointer; text-align: center; font-weight: bold; transition: 0.3s; box-shadow: 0 4px 15px rgba(168,85,247,0.2); }
+        .choice-btn:hover { background: #a855f7; color: white; box-shadow: 0 0 25px #a855f7; transform: translateY(-2px); }
+
+        /* 星戰小遊戲響應式 */
+        .game-grid { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: clamp(10px, 4vw, 50px); color: white; z-index: 5; width: 100%; }
+        @media (max-width: 550px) { .game-grid { flex-direction: column; gap: 15px; } }
+        .game-card { background: var(--glass-bg); border: 2px solid var(--gold-glow); padding: 20px; border-radius: 10px; text-align: center; flex: 1; max-width: 220px; width: 100%; box-sizing: border-box; }
+        .num-display { font-family: 'Orbitron'; font-size: clamp(2.5rem, 5vw, 4rem); color: var(--gold-glow); margin-top: 10px; text-shadow: 0 0 10px var(--gold-glow); }
+
+        /* 儲存面板彈窗 */
+        .save-modal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 300; display: none; justify-content: center; align-items: center; color: white; padding: 15px; box-sizing: border-box; }
+        .save-window { width: 100%; max-width: 620px; background: #0b111e; border: 2px solid var(--gold-glow); border-radius: 8px; padding: 20px; box-shadow: 0 0 30px rgba(56,189,248,0.3); max-height: 90vh; overflow-y: auto; }
+        .save-slot { background: #111a2e; border: 1px solid #1e293b; border-radius: 6px; padding: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .slot-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+        .slot-time { font-size: 0.75rem; color: #64748b; }
+        .slot-text { font-size: 0.9rem; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        /* 設計端響應式控制面板 */
+        #top-editor-trigger { position: absolute; top: 15px; left: 15px; z-index: 100; background: rgba(56,189,248,0.2); color: var(--gold-glow); border: 1px solid var(--gold-glow); padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; transition: 0.3s; font-weight: bold; }
+        #top-editor-trigger:hover { background: var(--gold-glow); color: black; }
+        #editor-panel { position: absolute; top: 0; left: -460px; width: 460px; height: 100%; background: #090d16; border-right: 3px solid var(--gold-glow); z-index: 500; transition: 0.3s; color: #cbd5e1; display: flex; flex-direction: column; box-shadow: 5px 0 20px rgba(0,0,0,0.5); max-width: 100vw; }
+        #editor-panel.open { left: 0; }
+        .editor-header { background: #111827; padding: 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; }
+        .editor-content { padding: 15px; flex: 1; overflow-y: auto; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; margin-bottom: 4px; color: var(--gold-glow); font-size: 0.85rem; font-weight: bold; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; background: #111827; border: 1px solid #334155; color: white; padding: 8px; border-radius: 4px; box-sizing: border-box; font-family: inherit; font-size: 0.9rem; }
+        
+        .step-block { background: #0f172a; padding: 12px; margin-bottom: 15px; border-radius: 4px; position: relative; border-left: 4px solid var(--gold-glow); }
+        .step-block.has-battle { border-left-color: var(--blood-red); }
+        .step-block.has-choices { border-left-color: #a855f7; }
+        .delete-step { position: absolute; top: 5px; right: 5px; color: #f43f5e; cursor: pointer; font-size: 1.2rem; padding: 0 5px; }
+
+        .editor-choice-item { background: #1e1b4b; border: 1px solid #4338ca; padding: 8px; border-radius: 4px; margin-top: 8px; }
+
+        #pptx-file-input { display: none; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+    </style>
+</head>
+<body>
+
+    <audio id="bgm-player" loop></audio>
+
+    <button id="top-editor-trigger" onclick="toggleEditor()"><i class="fa-solid fa-compass-drafting"></i> 天道天書（設計端）</button>
+    <div id="editor-panel">
+        <div class="editor-header">
+            <h3 style="margin:0; color:white;"><i class="fa-solid fa-wand-magic-sparkles"></i> 星際指揮·造物主機 v5.5</h3>
+            <button onclick="toggleEditor()" style="background:none; border:none; color:white; cursor:pointer; font-size:1.5rem;">&times;</button>
+        </div>
+        <div class="editor-content">
+            
+            <h4 style="color:#f39c12; border-bottom:1px solid #1e293b; padding-bottom:5px; margin-top:0;"><i class="fa-solid fa-cube"></i> 發佈獨立分發版</h4>
+            <button class="cyber-btn" onclick="exportToStandaloneHTML()" style="width:100%; font-size:1rem; padding:12px; border-color:#f39c12; background:rgba(243,156,18,0.1); min-width:unset; margin-bottom:15px;">
+                <i class="fa-solid fa-cloud-arrow-down"></i> 製作並導出獨立遊戲 HTML 檔
+            </button>
+
+            <h4 style="color:#deff9a; border-bottom:1px solid #1e293b; padding-bottom:5px;"><i class="fa-solid fa-file-powerpoint"></i> 本地端 PPTX 實體檔案存取</h4>
+            <div style="display:flex; gap:10px; margin-bottom:15px;">
+                <button class="mini-btn" onclick="exportToLocalPPTX()" style="flex:1; border-color:#deff9a; color:#deff9a;"><i class="fa-solid fa-cloud-arrow-down"></i> 匯出存為 PPTX</button>
+                <button class="mini-btn" onclick="triggerPPTXLoad()" style="flex:1; border-color:#fff; color:#fff;"><i class="fa-solid fa-cloud-arrow-up"></i> 讀取 PPTX 檔</button>
+            </div>
+            <input type="file" id="pptx-file-input" accept=".pptx" onchange="importFromLocalPPTX(this)">
+
+            <h4 style="color:#38bdf8; border-bottom:1px solid #1e293b; padding-bottom:5px;"><i class="fa-solid fa-folder-tree"></i> 網頁快取進度</h4>
+            <div style="display:flex; gap:10px; margin-bottom:20px;">
+                <button class="mini-btn" onclick="openSaveLoad('save')" style="flex:1; border-color:#38bdf8; color:#38bdf8;"><i class="fa-solid fa-floppy-disk"></i> 快速存檔</button>
+                <button class="mini-btn" onclick="openSaveLoad('load')" style="flex:1; border-color:#22c55e; color:#22c55e;"><i class="fa-solid fa-folder-open"></i> 快速讀檔</button>
+            </div>
+            
+            <h4 style="color:var(--gold-glow); border-bottom:1px solid #1e293b; padding-bottom:5px;">🖥️ 標題畫面配置</h4>
+            <div class="form-group"><label>星際大標題</label><input type="text" id="edit-menu-title" oninput="updateMenuConfig('gameTitle', this.value)"></div>
+            <div class="form-group"><label>星際副標題</label><input type="text" id="edit-menu-subtitle" oninput="updateMenuConfig('gameSubtitle', this.value)"></div>
+            <div class="form-group"><label>啟動背景圖 URL</label><input type="text" id="edit-menu-bg" oninput="updateMenuConfig('titleBg', this.value)"></div>
+            <div class="form-group">
+                <label>標題音樂選擇</label>
+                <select id="edit-menu-bgm" onchange="handleBgmSelectChange('menuConfig', 'titleBgm', this)">
+                    <option value="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3">【銀河史詩】啟航交響曲 (Track 01)</option>
+                    <option value="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3">-- 暫無音樂 02 --</option>
+                    <option value="custom">--- 自訂客製化音樂連結 ---</option>
+                </select>
+                <input type="text" id="custom-menu-bgm-input" style="margin-top:5px; display:none;" placeholder="請輸入 .mp3 音樂網址..." onchange="updateMenuConfig('titleBgm', this.value)">
+            </div>
+
+            <h4 style="color:#f43f5e; border-bottom:1px solid #1e293b; padding-bottom:5px; margin-top:25px;">⚙️ 角色參數與星戰規格</h4>
+            <div style="display:flex; gap:10px; margin-bottom:10px;">
+                <div class="form-group" style="flex:1;"><label>參數一自訂名稱</label><input type="text" id="edit-label-str" oninput="updateMinigameConfig('strLabel', this.value)"></div>
+                <div class="form-group" style="flex:1;"><label>參數二自訂名稱</label><input type="text" id="edit-label-money" oninput="updateMinigameConfig('moneyLabel', this.value)"></div>
+            </div>
+            <div class="form-group"><label>星戰總波次</label><input type="number" id="edit-game-rounds" onchange="updateMinigameConfig('totalRounds', this.value)"></div>
+            <div style="display:flex; gap:10px;">
+                <div class="form-group" style="flex:1;"><label id="lbl-win-money">勝·宇宙幣+</label><input type="number" id="edit-win-money" onchange="updateMinigameConfig('winMoney', this.value)"></div>
+                <div class="form-group" style="flex:1;"><label id="lbl-win-str">勝·精神力+</label><input type="number" id="edit-win-str" onchange="updateMinigameConfig('winStr', this.value)"></div>
+            </div>
+
+            <h4 style="color:white; border-bottom:1px solid #1e293b; padding-bottom:5px; margin-top:25px;">📖 星際劇本譜寫</h4>
+            <div id="editor-steps-container"></div>
+            <button onclick="addEditorStep()" style="width:100%; padding:10px; background:#1e3a8a; border:none; color:white; cursor:pointer; border-radius:4px; margin-bottom:30px; font-weight:bold;">
+                <i class="fa-solid fa-plus"></i> 增加下一幕劇本節點
+            </button>
+        </div>
+    </div>
+
+    <div id="game-viewport">
+        
+        <div class="stat-bar" id="global-stat-bar" style="display:none;">
+            <span><i class="fa-solid fa-brain"></i> <span id="display-label-str">精神力</span>: <b class="val-str-display">85</b></span>
+            <span><i class="fa-solid fa-circle-dollar-to-slot"></i> <span id="display-label-money">宇宙幣</span>: <b class="val-money-display">3000</b></span>
+        </div>
+
+        <div class="game-menu-bar" id="game-menu-bar" style="display:none;">
+            <button class="mini-btn" onclick="openSaveLoad('save')"><i class="fa-solid fa-bookmark"></i> 存檔</button>
+            <button class="mini-btn" onclick="openSaveLoad('load')"><i class="fa-solid fa-clock-rotate-left"></i> 讀檔</button>
+            <button class="mini-btn" onclick="exitToMenu()" style="border-color:var(--blood-red); color:#ff5555;">返回主艦</button>
+        </div>
+        
+        <div id="scene-start" class="scene active">
+            <img class="bg-layer" id="start-scene-bg" src="">
+            <div class="title-layout">
+                <h1 id="start-game-title">小兵傳奇</h1>
+                <h3 id="start-game-subtitle">星河爭霸</h3>
+                <div class="cyber-btn" onclick="goToMenu()">進入指揮艙</div>
+            </div>
+        </div>
+
+        <div id="scene-menu" class="scene">
+            <img class="bg-layer" src="https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?w=1600">
+            <div class="menu-layout">
+                <div class="cyber-btn" onclick="startStory()">重新啟航</div>
+                <div class="cyber-btn" onclick="openSaveLoad('load')">載入星圖坐標</div>
+                <div class="cyber-btn" id="asset-menu-edit-btn" onclick="toggleEditor()" style="border-color:#38bdf8;">打開造物主機</div>
+            </div>
+        </div>
+
+        <div id="scene-game" class="scene">
+            <img class="bg-layer" src="" id="game-bg">
+            <img class="portrait-layer" src="" id="game-char">
+            
+            <div class="choice-overlay-container interactive" id="choice-overlay">
+                <div class="choice-box-layout" id="choice-buttons-host">
+                    </div>
+            </div>
+
+            <div class="ui-overlay">
+                <div class="dialog-container interactive" onclick="onDialogClick()">
+                    <div class="name-tag" id="game-name">通訊來源</div>
+                    <div class="dialog-box">
+                        <div class="dialog-text" id="game-text">...</div>
+                        <div class="dialog-next" id="dialog-next-icon" style="display:none;"><i class="fa-solid fa-satellite-dish"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="scene-minigame" class="scene">
+            <img class="bg-layer" src="https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1600">
+            <div class="title-layout" style="z-index:5;">
+                <h2 style="color:var(--gold-glow); font-size:1.8rem; margin-bottom:10px;"><i class="fa-solid fa-jet-fighter-up"></i> 星際交火戰術矩陣</h2>
+                <div id="minigame-progress" style="color:#cbd5e1; font-size:1rem; margin-bottom:20px;">戰火波次: 1 / 3</div>
+                
+                <div class="game-grid">
+                    <div class="game-card">
+                        <div>唐龍小隊火控率</div>
+                        <div class="num-display" id="p-num">?</div>
+                    </div>
+                    <div style="font-size:2rem; font-weight:bold; color:var(--gold-glow);">💥</div>
+                    <div class="game-card" style="border-color:var(--blood-red);">
+                        <div>敵艦干擾頻率</div>
+                        <div class="num-display" id="e-num" style="color:var(--blood-red);">?</div>
+                    </div>
+                </div>
+                <div style="margin-top:30px; display:flex; gap:20px; justify-content:center;">
+                    <button class="cyber-btn" id="dice-btn" onclick="playDice()" style="min-width:150px; border-color:var(--gold-glow);">發射無人機蜂群</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="save-modal interactive" id="save-modal">
+            <div class="save-window">
+                <h3 id="save-modal-title" style="margin-top:0; color:var(--gold-glow); border-bottom:1px solid #1e293b; padding-bottom:10px;">量子記憶晶片儲存器</h3>
+                <div id="slots-container"></div>
+                <div style="text-align:right; margin-top:20px;">
+                    <button class="mini-btn" onclick="closeSaveLoad()" style="padding:8px 20px; font-size:1rem;">關閉矩陣</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script id="game-data-block">
+        window.menuConfig = {
+            gameTitle: "小兵傳奇：星域黎明",
+            gameSubtitle: "【唐龍】從魔鬼訓練營到宇宙霸主的傳奇序章",
+            titleBg: "https://images.unsplash.com/photo-1541185933-ef5d8ed016c2?w=1600",
+            titleBgm: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+        };
+
+        window.storyData = [
+            {
+                name: "機器人教官",
+                text: "「列隊！你們這群廢物！這裡是全宇宙最殘酷的魔鬼訓練營！現在，給你們第一個選擇，要加入哪一個先遣分隊？」",
+                bg: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=1600",
+                char: "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=400", 
+                triggerBattle: false,
+                hasChoices: true,
+                choices: [
+                    { text: "加入重裝突擊隊 (獲得宇宙幣，降低精神力)", targetIdx: 1, effectStr: -10, effectMoney: 1000 },
+                    { text: "加入幽靈偵察艦 (激發精神力，消耗物資)", targetIdx: 2, effectStr: 20, effectMoney: -500 }
+                ],
+                bgm: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+            },
+            {
+                name: "突擊隊長",
+                text: "「很好！重裝重火力才是男人的浪漫！拿著這些安家費，準備迎接高重力死鬥吧！」",
+                bg: "https://images.unsplash.com/photo-1534224039826-c7a0dea0e66a?w=1600",
+                char: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400",
+                triggerBattle: true,
+                hasChoices: false,
+                choices: [],
+                bgm: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+            },
+            {
+                name: "幽靈艦長",
+                text: "「虛無與陰影是我們的屏障。你的精神感應力很卓越，潛行突襲才是制勝關鍵。」",
+                bg: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1600",
+                char: "",
+                triggerBattle: false,
+                hasChoices: false,
+                choices: [],
+                bgm: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
+            },
+            {
+                name: "系統廣播",
+                text: "星域會戰宣告結束。命運的齒輪已重歸正軌，準備進入下一階段演練。",
+                bg: "https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1600",
+                char: "",
+                triggerBattle: false,
+                hasChoices: false,
+                choices: [],
+                bgm: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
+            }
+        ];
+        
+        window.minigameConfig = {
+            strLabel: "精神力",
+            moneyLabel: "宇宙幣",
+            totalRounds: 3,
+            winMoney: 1500,
+            winStr: 12,
+            loseMoney: 400,
+            loseStr: 3
+        };
+    </script>
+
+    <script>
+        let playerStats = { str: 85, money: 3000 };
+        let currentIdx = 0;
+        let gameRuntime = { currentRound: 1, wins: 0 };
+        let lastPlayedBgm = "";
+        
+        let typewriter = { timer: null, isTyping: false, fullText: "", currentText: "", ptr: 0, speed: 30 };
+        let currentModalMode = 'save';
+
+        function playMusic(url) {
+            if (!url || url === lastPlayedBgm) return;
+            const player = document.getElementById('bgm-player');
+            player.src = url;
+            player.volume = 0.5;
+            player.play().catch(() => {});
+            lastPlayedBgm = url;
+        }
+
+        function refreshTitleSceneUI() {
+            document.getElementById('start-game-title').innerText = window.menuConfig.gameTitle || "";
+            document.getElementById('start-game-subtitle').innerText = window.menuConfig.gameSubtitle || "";
+            if (window.menuConfig.titleBg) document.getElementById('start-scene-bg').src = window.menuConfig.titleBg;
+            if (document.getElementById('scene-start').classList.contains('active')) {
+                playMusic(window.menuConfig.titleBgm);
+            }
+        }
+
+        function updateStatUI() {
+            document.getElementById('display-label-str').innerText = window.minigameConfig.strLabel || "精神力";
+            document.getElementById('display-label-money').innerText = window.minigameConfig.moneyLabel || "宇宙幣";
+            document.querySelectorAll('.val-str-display').forEach(el => el.innerText = playerStats.str);
+            document.querySelectorAll('.val-money-display').forEach(el => el.innerText = playerStats.money);
+        }
+
+        function switchScene(id) {
+            document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+            const target = document.getElementById(id);
+            if(target) target.classList.add('active');
+            
+            document.getElementById('global-stat-bar').style.display = (id !== 'scene-start') ? 'flex' : 'none';
+            document.getElementById('game-menu-bar').style.display = (id === 'scene-game') ? 'flex' : 'none';
+            if(id === 'scene-start') playMusic(window.menuConfig.titleBgm);
+        }
+
+        function goToMenu() { switchScene('scene-menu'); updateStatUI(); }
+        function exitToMenu() { switchScene('scene-menu'); }
+        function startStory() { currentIdx = 0; switchScene('scene-game'); renderCurrentPlot(); }
+
+        function renderCurrentPlot() {
+            if(!window.storyData || window.storyData.length === 0) return;
+            // 防呆超界
+            if(currentIdx >= window.storyData.length) {
+                alert("故事已抵達終點！");
+                switchScene('scene-menu');
+                return;
+            }
+
+            const step = window.storyData[currentIdx];
+            document.getElementById('choice-overlay').style.display = 'none'; // 先隱藏選項
+            
+            document.getElementById('game-name').innerText = step.name || "旁白";
+            document.getElementById('game-bg').src = step.bg || '';
+            document.getElementById('game-char').src = step.char || '';
+            document.getElementById('game-char').style.display = step.char ? 'block' : 'none';
+            
+            if (step.bgm) playMusic(step.bgm);
+            startTypewriter(step.text);
+            updateStatUI();
+        }
+
+        function startTypewriter(text) {
+            clearInterval(typewriter.timer);
+            typewriter.isTyping = true;
+            typewriter.fullText = text;
+            typewriter.currentText = "";
+            typewriter.ptr = 0;
+            document.getElementById('dialog-next-icon').style.display = 'none';
+            
+            typewriter.timer = setInterval(() => {
+                typewriter.currentText += typewriter.fullText.charAt(typewriter.ptr);
+                document.getElementById('game-text').innerText = typewriter.currentText;
+                typewriter.ptr++;
+                if (typewriter.ptr >= typewriter.fullText.length) { completeTypewriter(); }
+            }, typewriter.speed);
+        }
+
+        function completeTypewriter() {
+            clearInterval(typewriter.timer);
+            document.getElementById('game-text').innerText = typewriter.fullText;
+            typewriter.isTyping = false;
+            
+            const step = window.storyData[currentIdx];
+            // 打字完後，如果是分支節點，彈出對話選項
+            if (step && step.hasChoices && step.choices && step.choices.length > 0) {
+                showChoiceMenu(step.choices);
+            } else {
+                document.getElementById('dialog-next-icon').style.display = 'block';
+            }
+        }
+
+        function showChoiceMenu(choices) {
+            const host = document.getElementById('choice-buttons-host');
+            host.innerHTML = '';
+            choices.forEach(ch => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn';
+                btn.innerText = ch.text;
+                btn.onclick = (e) => {
+                    e.stopPropagation(); // 防止觸發對話框點擊
+                    selectChoiceBranch(ch);
+                };
+                host.appendChild(btn);
+            });
+            document.getElementById('choice-overlay').style.display = 'flex';
+        }
+
+        function selectChoiceBranch(choice) {
+            // 應用效果屬性改變
+            playerStats.str += parseInt(choice.effectStr || 0);
+            playerStats.money += parseInt(choice.effectMoney || 0);
+            updateStatUI();
+
+            alert(`【決策選擇完成】\n核心數值異動：\n${window.minigameConfig.strLabel}: ${choice.effectStr>=0?'+':''}${choice.effectStr}\n${window.minigameConfig.moneyLabel}: ${choice.effectMoney>=0?'+':''}${choice.effectMoney}`);
+
+            // 跳轉至指定目標幕
+            currentIdx = parseInt(choice.targetIdx);
+            renderCurrentPlot();
+        }
+
+        function onDialogClick() {
+            const step = window.storyData[currentIdx];
+            if (typewriter.isTyping) { 
+                completeTypewriter(); 
+            } else { 
+                // 如果當前幕有分支，點擊對話框不能跳過，強迫玩家必須選按鈕
+                if (step && step.hasChoices && step.choices && step.choices.length > 0) return;
+                advancePlot(); 
+            }
+        }
+
+        function advancePlot() {
+            const currentStep = window.storyData[currentIdx];
+            if (currentStep && currentStep.triggerBattle) {
+                alert(`⚔️ 警報！遭遇敵艦攔截！立刻啟動干擾矩陣！`);
+                startBattleEvent();
+                return;
+            }
+            proceedToNextStep();
+        }
+
+        function proceedToNextStep() {
+            currentIdx++;
+            renderCurrentPlot();
+        }
+
+        /* 星戰功能 */
+        function startBattleEvent() {
+            gameRuntime.currentRound = 1;
+            gameRuntime.wins = 0;
+            document.getElementById('p-num').innerText = '?';
+            document.getElementById('e-num').innerText = '?';
+            document.getElementById('dice-btn').disabled = false;
+            updateMinigameUI();
+            switchScene('scene-minigame');
+        }
+
+        function updateMinigameUI() {
+            document.getElementById('minigame-progress').innerText = `戰火波次: ${gameRuntime.currentRound} / ${window.minigameConfig.totalRounds} (壓制勝場: ${gameRuntime.wins})`;
+        }
+
+        function playDice() {
+            const cfg = window.minigameConfig;
+            const p = Math.floor(Math.random() * 99) + 1;
+            const e = Math.floor(Math.random() * 99) + 1;
+            document.getElementById('p-num').innerText = p;
+            document.getElementById('e-num').innerText = e;
+            
+            setTimeout(() => {
+                if (p > e) {
+                    gameRuntime.wins++;
+                    playerStats.money += parseInt(cfg.winMoney);
+                    playerStats.str += parseInt(cfg.winStr);
+                    alert(`【第 ${gameRuntime.currentRound} 波次 · 火力壓制】\n獲得戰利${cfg.moneyLabel} +${cfg.winMoney}\n${cfg.strLabel}激發 +${cfg.winStr}`);
+                } else {
+                    playerStats.money = Math.max(0, playerStats.money - parseInt(cfg.loseMoney));
+                    playerStats.str = Math.max(0, playerStats.str - parseInt(cfg.loseStr));
+                    alert(`【第 ${gameRuntime.currentRound} 波次 · 護盾受損】\n修補損耗${cfg.moneyLabel} -${cfg.loseMoney}\n${cfg.strLabel}疲憊 -${cfg.loseStr}`);
+                }
+                updateStatUI();
+
+                if (gameRuntime.currentRound < parseInt(cfg.totalRounds)) {
+                    gameRuntime.currentRound++;
+                    updateMinigameUI();
+                } else {
+                    document.getElementById('dice-btn').disabled = true;
+                    if(gameRuntime.wins > (parseInt(cfg.totalRounds)/2)) {
+                        alert(`🎉【星戰大勝】成功癱瘓敵艦，獲取大量殘骸核心。`);
+                    } else {
+                        alert(`💀【慘勝】強行突破封鎖線，機體輕微受損。`);
+                    }
+                    switchScene('scene-game');
+                    proceedToNextStep();
+                }
+            }, 150);
+        }
+
+        /* 記憶體快取儲存 */
+        function openSaveLoad(mode) {
+            currentModalMode = mode;
+            document.getElementById('save-modal-title').innerText = mode === 'save' ? '💾 儲存星際空間快取' : '📂 讀取星際歷史節點';
+            renderSlots();
+            document.getElementById('save-modal').style.display = 'flex';
+        }
+        function closeSaveLoad() { document.getElementById('save-modal').style.display = 'none'; }
+
+        function renderSlots() {
+            const container = document.getElementById('slots-container');
+            container.innerHTML = '';
+            for(let i = 1; i <= 3; i++) {
+                const rawData = localStorage.getItem(`mortal_integrated_slot_${i}`);
+                const slotDiv = document.createElement('div');
+                slotDiv.className = 'save-slot';
+                if(rawData) {
+                    const saveObj = JSON.parse(rawData);
+                    const labels = saveObj.minigameConfig || { strLabel: "精神力", moneyLabel: "宇宙幣" };
+                    slotDiv.innerHTML = `
+                        <div class="slot-info">
+                            <span style="color:var(--gold-glow); font-weight:bold;">量子軌道 0${i}</span>
+                            <span class="slot-text">【世界】${saveObj.menuConfig.gameTitle} (${saveObj.storyData.length}幕)</span>
+                            <span class="slot-time">印記時間: ${saveObj.saveTime} | ${labels.strLabel}:${saveObj.stats.str}</span>
+                        </div>
+                        <button class="mini-btn" onclick="executeSlotAction(${i})" style="border-color:${currentModalMode=='save'?'#f43f5e':'#22c55e'}">${currentModalMode === 'save' ? '覆寫' : '跳躍'}</button>
+                    `;
+                } else {
+                    slotDiv.innerHTML = `
+                        <div class="slot-info">
+                            <span style="color:#475569; font-weight:bold;">量子軌道 0${i}</span>
+                            <span class="slot-text" style="color:#334155;">-- 未開闢星域軌道 --</span>
+                        </div>
+                        <button class="mini-btn" onclick="executeSlotAction(${i})" ${currentModalMode==='load'?'disabled style="opacity:0.3;"':''}>${currentModalMode === 'save' ? '開闢' : '跳躍'}</button>
+                    `;
+                }
+                container.appendChild(slotDiv);
+            }
+        }
+
+        function executeSlotAction(slotId) {
+            if(currentModalMode === 'save') {
+                const saveObj = {
+                    saveTime: new Date().toLocaleString(),
+                    currentIdx: currentIdx,
+                    stats: { ...playerStats },
+                    menuConfig: { ...window.menuConfig },
+                    storyData: [ ...window.storyData ],
+                    minigameConfig: { ...window.minigameConfig }
+                };
+                localStorage.setItem(`mortal_integrated_slot_${slotId}`, JSON.stringify(saveObj));
+                alert(`💾 量子記憶軌道 0${slotId} 進度同步成功！`);
+            } else {
+                const rawData = localStorage.getItem(`mortal_integrated_slot_${slotId}`);
+                if(!rawData) return;
+                const saveObj = JSON.parse(rawData);
+                
+                currentIdx = saveObj.currentIdx;
+                playerStats = { ...saveObj.stats };
+                window.menuConfig = { ...saveObj.menuConfig };
+                window.storyData = [ ...saveObj.storyData ];
+                window.minigameConfig = { ...saveObj.minigameConfig };
+                
+                refreshTitleSceneUI();
+                initEditor();
+                switchScene('scene-game');
+                renderCurrentPlot();
+                alert(`📂 量子坐標 0${slotId} 跳躍完成！`);
+            }
+            closeSaveLoad();
+        }
+
+        /* PPTX 檔案匯入匯出 */
+        function exportToLocalPPTX() {
+            const packageObj = {
+                engineSignature: "MORTAL_RECON_PPTX_V2",
+                stats: { ...playerStats },
+                menuConfig: { ...window.menuConfig },
+                storyData: [ ...window.storyData ],
+                minigameConfig: { ...window.minigameConfig }
+            };
+            const blob = new Blob([JSON.stringify(packageObj, null, 4)], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = window.menuConfig.gameTitle.trim().replace(/\s+/g, '_') + '_DesignDraft.pptx';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            alert(`🎉 匯出存為 PPTX 虛擬數據包包裝成功！`);
+        }
+
+        function triggerPPTXLoad() { document.getElementById('pptx-file-input').click(); }
+
+        function importFromLocalPPTX(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedPackage = JSON.parse(e.target.result);
+                    if (importedPackage.engineSignature !== "MORTAL_RECON_PPTX_V2") throw new Error();
+                    playerStats = { ...importedPackage.stats };
+                    window.menuConfig = { ...importedPackage.menuConfig };
+                    window.storyData = [ ...importedPackage.storyData ];
+                    window.minigameConfig = { ...importedPackage.minigameConfig };
+                    refreshTitleSceneUI();
+                    initEditor();
+                    updateStatUI();
+                    currentIdx = 0;
+                    switchScene('scene-menu');
+                    alert("📂 成功還原 PPTX 戰略劇本鏈！");
+                } catch (err) { alert("❌ 讀取失敗：檔案架構不符。"); }
+            };
+            reader.readAsText(file);
+            input.value = '';
+        }
+
+        function handleBgmSelectChange(targetType, field, selectElement, stepIdx = null) {
+            const val = selectElement.value;
+            const customInputId = (stepIdx !== null) ? `custom-bgm-input-${stepIdx}` : `custom-menu-bgm-input`;
+            const inputEl = document.getElementById(customInputId);
+            if (val === 'custom') {
+                if(inputEl) inputEl.style.display = 'block';
+                const customUrl = prompt("請輸入自訂 .mp3 直連網址:", "https://");
+                if (customUrl && customUrl !== "https://") {
+                    if(inputEl) inputEl.value = customUrl;
+                    if (targetType === 'menuConfig') updateMenuConfig(field, customUrl);
+                    else if (targetType === 'storyData') updateStepData(stepIdx, field, customUrl);
+                }
+            } else {
+                if(inputEl) inputEl.style.display = 'none';
+                if (targetType === 'menuConfig') updateMenuConfig(field, val);
+                else if (targetType === 'storyData') updateStepData(stepIdx, field, val);
+            }
+        }
+
+        /* 記憶體隔離極淨獨立發佈導出 */
+        function exportToStandaloneHTML() {
+            const vDoc = document.implementation.createHTMLDocument(document.title);
+            vDoc.documentElement.innerHTML = document.documentElement.innerHTML;
+
+            const idsToRemove = ['top-editor-trigger', 'editor-panel', 'asset-menu-edit-btn'];
+            idsToRemove.forEach(id => {
+                const el = vDoc.getElementById(id);
+                if (el) el.remove();
+            });
+
+            const allScenes = vDoc.querySelectorAll('.scene');
+            allScenes.forEach(scene => { scene.classList.remove('active'); });
+            const startScene = vDoc.getElementById('scene-start');
+            if (startScene) startScene.classList.add('active');
+
+            const vStatBar = vDoc.getElementById('global-stat-bar');
+            if (vStatBar) vStatBar.style.display = 'none';
+
+            const updatedDataBlock = `
+        window.menuConfig = ${JSON.stringify(window.menuConfig, null, 4)};
+        window.storyData = ${JSON.stringify(window.storyData, null, 4)};
+        window.minigameConfig = ${JSON.stringify(window.minigameConfig, null, 4)};
+            `;
+            const vDataBlock = vDoc.getElementById('game-data-block');
+            if (vDataBlock) vDataBlock.textContent = updatedDataBlock;
+
+            const finalHTML = '<!DOCTYPE html>\n' + vDoc.documentElement.outerHTML;
+            const blob = new Blob([finalHTML], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = window.menuConfig.gameTitle.trim().replace(/\s+/g, '_') + '_FinalGame.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            alert(`🚀 獨立玩家發佈檔完美發布！`);
+        }
+
+        /* 設計面板控制器 */
+        function toggleEditor() { document.getElementById('editor-panel').classList.toggle('open'); }
+        function updateMenuConfig(field, val) { window.menuConfig[field] = val; refreshTitleSceneUI(); }
+        
+        function updateMinigameConfig(field, val) { 
+            if (field === 'strLabel' || field === 'moneyLabel') {
+                window.minigameConfig[field] = val;
+                initEditor();
+            } else {
+                window.minigameConfig[field] = parseInt(val) || 0; 
+            }
+            updateStatUI();
+        }
+
+        function initEditor() {
+            document.getElementById('edit-menu-title').value = window.menuConfig.gameTitle || "";
+            document.getElementById('edit-menu-subtitle').value = window.menuConfig.gameSubtitle || "";
+            document.getElementById('edit-menu-bg').value = window.menuConfig.titleBg || "";
+            
+            document.getElementById('edit-label-str').value = window.minigameConfig.strLabel || "精神力";
+            document.getElementById('edit-label-money').value = window.minigameConfig.moneyLabel || "宇宙幣";
+            document.getElementById('lbl-win-str').innerText = `勝·${window.minigameConfig.strLabel}+`;
+            document.getElementById('lbl-win-money').innerText = `勝·${window.minigameConfig.moneyLabel}+`;
+
+            document.getElementById('edit-game-rounds').value = window.minigameConfig.totalRounds;
+            document.getElementById('edit-win-money').value = window.minigameConfig.winMoney;
+            document.getElementById('edit-win-str').value = window.minigameConfig.winStr;
+
+            const container = document.getElementById('editor-steps-container');
+            if(!container) return;
+            container.innerHTML = '';
+            window.storyData.forEach((step, idx) => { container.appendChild(createStepUI(step, idx)); });
+        }
+
+        function createStepUI(step, idx) {
+            const div = document.createElement('div');
+            // 設定邊框類別顏色
+            let borderClass = 'step-block';
+            if (step.triggerBattle) borderClass += ' has-battle';
+            if (step.hasChoices) borderClass += ' has-choices';
+            div.className = borderClass;
+            
+            // 構建選項 UI
+            let choicesHtml = '';
+            if (step.hasChoices && step.choices) {
+                step.choices.forEach((ch, cIdx) => {
+                    choicesHtml += `
+                        <div class="editor-choice-item">
+                            <div style="display:flex; justify-content:space-between; font-size:0.8rem; margin-bottom:3px; color:#c084fc;">
+                                <span>選項 #${cIdx+1}</span>
+                                <span style="cursor:pointer; color:#ef4444;" onclick="removeChoice(${idx}, ${cIdx})">刪除選項</span>
+                            </div>
+                            <input type="text" placeholder="選項按鈕文字..." value="${ch.text}" oninput="updateChoiceData(${idx}, ${cIdx}, 'text', this.value)" style="margin-bottom:5px;">
+                            <div style="display:flex; gap:5px;">
+                                <input type="number" placeholder="跳至第幾幕(從0算起)" value="${ch.targetIdx}" onchange="updateChoiceData(${idx}, ${cIdx}, 'targetIdx', this.value)" title="目標幕索引">
+                                <input type="number" placeholder="${window.minigameConfig.strLabel}變動" value="${ch.effectStr}" onchange="updateChoiceData(${idx}, ${cIdx}, 'effectStr', this.value)">
+                                <input type="number" placeholder="${window.minigameConfig.moneyLabel}變動" value="${ch.effectMoney}" onchange="updateChoiceData(${idx}, ${cIdx}, 'effectMoney', this.value)">
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            div.innerHTML = `
+                <span class="delete-step" onclick="removeStep(${idx})">&times;</span>
+                <strong style="color:white;">第 ${idx} 幕節點</strong>
+                <div class="form-group" style="margin-top:8px;">
+                    <label>角色名稱 / 說話者</label>
+                    <input type="text" onchange="updateStepData(${idx}, 'name', this.value)" value="${step.name || ''}">
+                </div>
+                <div class="form-group">
+                    <label>對話文本內容</label>
+                    <textarea onchange="updateStepData(${idx}, 'text', this.value)" rows="2">${step.text}</textarea>
+                </div>
+                <div class="form-group"><label>背景環境圖 URL</label><input type="text" onchange="updateStepData(${idx}, 'bg', this.value)" value="${step.bg}"></div>
+                <div class="form-group"><label>角色立繪圖 URL</label><input type="text" onchange="updateStepData(${idx}, 'char', this.value)" value="${step.char}"></div>
+                
+                <div class="form-group" style="display:flex; align-items:center; gap:15px; margin-top:10px;">
+                    <label style="margin:0; cursor:pointer; color:#f43f5e;">
+                        <input type="checkbox" onchange="updateStepData(${idx}, 'triggerBattle', this.checked)" ${step.triggerBattle ? 'checked' : ''}> ⚔️ 觸發星戰交火
+                    </label>
+                    <label style="margin:0; cursor:pointer; color:#a855f7;">
+                        <input type="checkbox" onchange="toggleStepChoiceMode(${idx}, this.checked)" ${step.hasChoices ? 'checked' : ''}> 📑 設置分支選擇選單
+                    </label>
+                </div>
+
+                ${step.hasChoices ? `
+                    <div style="margin-top:10px; border-top:1px dashed #4338ca; padding-top:5px;">
+                        <span style="font-size:0.85rem; color:#e9d5ff; font-weight:bold;">分支決策鏈配置項目:</span>
+                        ${choicesHtml}
+                        <button onclick="addChoiceItem(${idx})" style="width:100%; margin-top:8px; background:#4338ca; border:none; color:white; padding:5px; border-radius:4px; cursor:pointer; font-size:0.8rem;">+ 增加對話選項按鈕</button>
+                    </div>
+                ` : ''}
+            `;
+            return div;
+        }
+
+        function updateStepData(idx, field, val) {
+            window.storyData[idx][field] = val;
+            if(field === 'triggerBattle') initEditor();
+        }
+
+        function toggleStepChoiceMode(idx, checked) {
+            window.storyData[idx].hasChoices = checked;
+            if (checked && (!window.storyData[idx].choices || window.storyData[idx].choices.length === 0)) {
+                window.storyData[idx].choices = [{ text: "新選項按鈕", targetIdx: idx + 1, effectStr: 0, effectMoney: 0 }];
+            }
+            initEditor();
+        }
+
+        function addChoiceItem(stepIdx) {
+            window.storyData[stepIdx].choices.push({ text: "新選項按鈕", targetIdx: stepIdx + 1, effectStr: 0, effectMoney: 0 });
+            initEditor();
+        }
+
+        function removeChoice(stepIdx, choiceIdx) {
+            window.storyData[stepIdx].choices.splice(choiceIdx, 1);
+            initEditor();
+        }
+
+        function updateChoiceData(stepIdx, choiceIdx, field, val) {
+            if (field === 'text') {
+                window.storyData[stepIdx].choices[choiceIdx][field] = val;
+            } else {
+                window.storyData[stepIdx].choices[choiceIdx][field] = parseInt(val) || 0;
+            }
+        }
+
+        function addEditorStep() {
+            window.storyData.push({ name: "旁白", text: "新星域躍遷中...", bg: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1600", char: "", triggerBattle: false, hasChoices: false, choices: [] });
+            initEditor();
+        }
+
+        function removeStep(idx) { window.storyData.splice(idx, 1); initEditor(); }
+
+        window.onload = () => { 
+            switchScene('scene-start');
+            refreshTitleSceneUI(); 
+            initEditor(); 
+            updateStatUI(); 
+        };
+    </script>
+</body>
+</html>
